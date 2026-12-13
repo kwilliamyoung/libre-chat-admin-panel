@@ -116,6 +116,19 @@ describe('createUserFn', () => {
     delete process.env.ADMIN_LOCAL_USERS;
     await expect(create()).rejects.toThrow(LOCAL_USERS_DISABLED);
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(apiFetchMock).not.toHaveBeenCalled();
+  });
+
+  it('does not register when the admin session cannot be confirmed', async () => {
+    apiFetchMock.mockResolvedValue(reply(401, { error: 'Unauthorized' }));
+    await expect(create()).rejects.toThrow('Unauthorized');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('reports the registration error', async () => {
+    apiFetchMock.mockResolvedValue(reply(200, { users: [] }));
+    fetchMock.mockResolvedValue(reply(400, { message: 'Email already in use' }));
+    await expect(create()).rejects.toThrow('Failed to create user: 400');
   });
 });
 
@@ -134,5 +147,16 @@ describe('setUserPasswordFn', () => {
   it('fails when the server has no password route', async () => {
     apiFetchMock.mockResolvedValue(reply(404, { message: 'Endpoint not found' }));
     await expect(change()).rejects.toThrow(USER_PASSWORD_UNAVAILABLE);
+  });
+
+  it('reports a missing user instead of a missing route', async () => {
+    apiFetchMock.mockResolvedValue(reply(404, { error: 'User not found' }));
+    await expect(change()).rejects.toThrow('User not found');
+  });
+
+  it('refuses while the .env switch is off', async () => {
+    delete process.env.ADMIN_LOCAL_USERS;
+    await expect(change()).rejects.toThrow(LOCAL_USERS_DISABLED);
+    expect(apiFetchMock).not.toHaveBeenCalled();
   });
 });

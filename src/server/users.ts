@@ -91,9 +91,13 @@ export const createUserFn = createServerFn({ method: 'POST' })
     return { email: data.email };
   });
 
+/** The admin users API's reply when the user to delete no longer exists. */
+const USER_NOT_FOUND_ERROR = 'User not found';
+
 /**
- * Sets a local account's password. LibreChat's admin API does not ship this
- * route, so a 404 is `USER_PASSWORD_UNAVAILABLE` rather than a success.
+ * Sets a local account's password. A 404 with no user-not-found body means
+ * LibreChat still ships this route disabled, reported as
+ * `USER_PASSWORD_UNAVAILABLE`. A user-not-found 404 is that missing user.
  */
 export const setUserPasswordFn = createServerFn({ method: 'POST' })
   .validator(
@@ -113,13 +117,14 @@ export const setUserPasswordFn = createServerFn({ method: 'POST' })
     );
     if (response.ok) return;
     if (response.status === 404) {
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      if (body.error === USER_NOT_FOUND_ERROR) {
+        throw new Error(USER_NOT_FOUND_ERROR);
+      }
       throw new Error(USER_PASSWORD_UNAVAILABLE);
     }
     await extractApiError(response, 'Failed to change password');
   });
-
-/** The admin users API's reply when the user to delete no longer exists. */
-const USER_NOT_FOUND_ERROR = 'User not found';
 
 /**
  * Deletes a user. LibreChat's own "user not found" 404 means the user is

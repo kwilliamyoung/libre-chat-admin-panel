@@ -1,4 +1,5 @@
 export { AccessPage } from './AccessPage';
+export { activeAccessTab, visibleAccessTabs } from './tabs';
 
 export { ConfirmDialog } from './ConfirmDialog';
 export { CreateGroupDialog } from './CreateGroupDialog';

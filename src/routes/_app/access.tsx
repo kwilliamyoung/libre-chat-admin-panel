@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { AccessDenied, PermissionsUnavailable } from '@/components/shared';
-import { AccessPage } from '@/components/access';
+import { AccessPage, activeAccessTab, visibleAccessTabs } from '@/components/access';
 import { SystemCapabilities } from '@/constants';
 import { useCapabilities } from '@/hooks';
 import { localUsersQueryOptions } from '@/server';
@@ -9,10 +9,6 @@ import type { AccessTab } from '@/types';
 
 interface AccessSearch {
   tab?: string;
-}
-
-function isValidTab(value?: string): value is AccessTab {
-  return value === 'groups' || value === 'roles' || value === 'users';
 }
 
 export const Route = createFileRoute('/_app/access')({
@@ -33,23 +29,23 @@ function AccessRoute() {
 
   const canReadRoles = hasCapability(SystemCapabilities.READ_ROLES);
   const canReadGroups = hasCapability(SystemCapabilities.READ_GROUPS);
-  const showUsers = localUsers?.enabled === true && hasCapability(SystemCapabilities.READ_USERS);
-
-  const available: AccessTab[] = [];
-  if (canReadRoles) available.push('roles');
-  if (canReadGroups) available.push('groups');
-  if (showUsers) available.push('users');
+  const canReadUsers = hasCapability(SystemCapabilities.READ_USERS);
+  const available = visibleAccessTabs({
+    canReadRoles,
+    canReadGroups,
+    canReadUsers,
+    localUsersEnabled: localUsers?.enabled === true,
+  });
+  const showUsers = available.includes('users');
 
   if (available.length === 0) {
     return <AccessDenied />;
   }
 
-  const defaultTab = available[0];
-  const requestedTab: AccessTab = isValidTab(tab) ? tab : defaultTab;
-  const activeTab = available.includes(requestedTab) ? requestedTab : defaultTab;
+  const activeTab = activeAccessTab(available, tab) ?? available[0];
 
   const handleTabChange = (value: string) => {
-    if (isValidTab(value) && available.includes(value)) {
+    if (available.includes(value as AccessTab)) {
       navigate({ search: { tab: value } });
     }
   };

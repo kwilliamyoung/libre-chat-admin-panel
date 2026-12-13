@@ -66,6 +66,10 @@ export function CreateUserDialog({ open, onClose }: t.CreateUserDialogProps) {
       setError(localize('com_users_email_required'));
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError(localize('com_auth_email_invalid'));
+      return;
+    }
     if (!password) {
       setError(localize('com_users_password_required'));
       return;
