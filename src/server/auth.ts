@@ -11,7 +11,7 @@ import {
   TENANT_CONTEXT_REQUIRED_CODE,
   TWO_FACTOR_FEDERATED_LOGIN_BLOCKED_CODE,
 } from '@/constants';
-import { offeredSsoProviders, toSafeRedirect, ssoStartPath } from '@/utils';
+import { familyFromEnv, familyFromStartup, offeredSsoProviders, ssoStartPath, toSafeRedirect } from '@/utils';
 import { getApiBaseUrl, getServerApiUrl } from './utils/url';
 import { clearAdminSession, refreshAdminTokenDeduped } from './utils/refresh';
 import { buildOAuthExchangePayload } from './utils/oauth';
@@ -139,7 +139,7 @@ export const adminLoginFn = createServerFn({ method: 'POST' })
   .validator(
     z.object({
       email: z.string().email('Valid email address is required'),
-      password: z.string().min(1, 'Password is required'),
+      password: z.string().max(128),
     }),
   )
   .handler(async ({ data }): Promise<t.AdminLoginResult> => {
@@ -439,6 +439,31 @@ export const ssoProvidersFn = createServerFn({ method: 'GET' }).handler(
     const [config, checked] = await Promise.all([fetchSsoStartupConfig(), checkSsoProviders()]);
     const providers = offeredSsoProviders(config, checked);
     return { providers, ssoOnly: providers.length > 0 && process.env.ADMIN_SSO_ONLY === 'true' };
+  },
+);
+
+/**
+ * The family picker. The panel's own `FAMILY_PROFILE_LOGIN` wins when it is
+ * set. Otherwise the list is the one LibreChat published on `GET /api/config`.
+ */
+export const familyProfilesFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<t.FamilyLoginConfig> => {
+    const local = familyFromEnv(process.env.FAMILY_PROFILE_LOGIN, process.env.FAMILY_PROFILES);
+    if (local) {
+      return local;
+    }
+    const configUrl = `${getServerApiUrl()}/api/config`;
+    try {
+      const response = await fetch(configUrl, { headers: tenantHeaders() });
+      if (!response.ok) {
+        console.warn('[familyProfilesFn] Startup config request failed:', response.status, configUrl);
+        return { familyProfileLogin: false, familyProfiles: [] };
+      }
+      return familyFromStartup(await response.json().catch(() => null));
+    } catch (error) {
+      console.warn('[familyProfilesFn] Startup config request failed:', configUrl, error);
+      return { familyProfileLogin: false, familyProfiles: [] };
+    }
   },
 );
 

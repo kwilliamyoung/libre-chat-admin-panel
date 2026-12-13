@@ -57,6 +57,19 @@ export interface SsoProviderOption {
   label?: string;
 }
 
+/** A family member on the streaming-style sign-in screen. */
+export interface FamilyProfile {
+  name: string;
+  email: string;
+  passwordRequired: boolean;
+}
+
+/** Whether the sign-in page shows the family picker, and who is on it. */
+export interface FamilyLoginConfig {
+  familyProfileLogin: boolean;
+  familyProfiles: FamilyProfile[];
+}
+
 /** What `ssoProvidersFn` returns. */
 export interface SsoProviders {
   providers: SsoProviderOption[];
