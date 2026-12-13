@@ -12,6 +12,12 @@ export const UNSAFE_KEY_CODES: ReadonlySet<string> = new Set(['UNSAFE_KEY', 'RES
 /** `deleteUserFn`'s error when the LibreChat server has no admin user-delete route (it ships disabled). */
 export const USER_DELETE_UNAVAILABLE = 'user_delete_unavailable';
 
+/** `setUserPasswordFn`'s error when the LibreChat server has no admin password route. */
+export const USER_PASSWORD_UNAVAILABLE = 'user_password_unavailable';
+
+/** Thrown when a local-user action runs while `ADMIN_LOCAL_USERS` is not `true`. */
+export const LOCAL_USERS_DISABLED = 'local_users_disabled';
+
 /** The admin API's 403 code while the signed-in admin hasn't accepted LibreChat's terms of service. */
 export const TERMS_NOT_ACCEPTED_CODE = 'terms_not_accepted';
 

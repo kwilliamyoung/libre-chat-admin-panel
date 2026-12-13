@@ -40,6 +40,8 @@ export interface UserDetailDialogProps {
   canManageRoles?: boolean;
   canManageGroups?: boolean;
   canAssignConfigs?: boolean;
+  /** Local accounts can have their password replaced when the admin may manage users. */
+  canSetPassword?: boolean;
 }
 
 export interface ProfileListProps {

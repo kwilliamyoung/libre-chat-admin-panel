@@ -7,6 +7,7 @@ import type * as t from '@/types';
 import {
   addGroupMemberFn,
   addRoleMemberFn,
+  setUserPasswordFn,
   availableScopesOptions,
   createScopeFn,
   deleteScopeFn,
@@ -17,6 +18,7 @@ import {
   roleAssignmentsQueryOptions,
   allRolesQueryOptions,
 } from '@/server';
+import { LOCAL_USERS_DISABLED, USER_PASSWORD_UNAVAILABLE } from '@/constants';
 import { useLocalize, useReturnFocus, useRefreshScopes } from '@/hooks';
 import { cn, errorText, notifySuccess, notifyError } from '@/utils';
 import { Avatar, TrashButton } from '@/components/shared';
@@ -42,6 +44,7 @@ export function UserDetailDialog({
   canManageRoles = false,
   canManageGroups = false,
   canAssignConfigs = false,
+  canSetPassword = false,
 }: t.UserDetailDialogProps) {
   const localize = useLocalize();
   const queryClient = useQueryClient();
@@ -243,6 +246,8 @@ export function UserDetailDialog({
                 onDeleteUserProfile={(scope) => setRemoveTarget({ kind: 'profile', scope })}
               />
 
+              {canSetPassword && user.provider === 'local' && <PasswordForm userId={user.id} />}
+
               {(canManageRoles || canManageGroups || canAssignConfigs) && (
                 <Button
                   ref={addRef}
@@ -318,6 +323,91 @@ function getConfirmDesc(
     return localize('com_users_remove_group_desc', { user: userName, name: target.ref.name });
   }
   return localize('com_users_delete_profile_desc', { name: userName });
+}
+
+function PasswordForm({ userId }: { userId: string }) {
+  const localize = useLocalize();
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState('');
+
+  const mutation = useMutation({
+    mutationFn: (next: string) => setUserPasswordFn({ data: { id: userId, password: next } }),
+    onSuccess: () => {
+      setPassword('');
+      setConfirmPassword('');
+      setError('');
+      notifySuccess(localize('com_users_password_saved'));
+    },
+    onError: (err: Error) => {
+      let message = errorText(err, localize('com_users_password_failed'), localize);
+      if (err.message === USER_PASSWORD_UNAVAILABLE) {
+        message = localize('com_users_password_unavailable');
+      } else if (err.message === LOCAL_USERS_DISABLED) {
+        message = localize('com_users_disabled');
+      }
+      setError(message);
+      notifyError(message);
+    },
+  });
+
+  const submit = () => {
+    setError('');
+    if (!password) {
+      setError(localize('com_users_password_required'));
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError(localize('com_users_password_mismatch'));
+      return;
+    }
+    mutation.mutate(password);
+  };
+
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      <h3 className="text-sm font-medium text-(--cui-color-text-default)">
+        {localize('com_users_change_password')}
+      </h3>
+      <label className="flex flex-col gap-1.5 text-sm text-(--cui-color-text-default)">
+        {localize('com_users_password_label')}
+        <input
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="new-password"
+          className="rounded-lg border border-(--cui-color-stroke-default) bg-(--cui-color-background-default) px-3 py-2 text-sm"
+        />
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm text-(--cui-color-text-default)">
+        {localize('com_users_password_confirm')}
+        <input
+          type="password"
+          value={confirmPassword}
+          onChange={(event) => setConfirmPassword(event.target.value)}
+          autoComplete="new-password"
+          className="rounded-lg border border-(--cui-color-stroke-default) bg-(--cui-color-background-default) px-3 py-2 text-sm"
+        />
+      </label>
+      {error && (
+        <p role="alert" className="text-sm text-(--cui-color-text-danger)">
+          {error}
+        </p>
+      )}
+      <Button
+        htmlType="submit"
+        type="secondary"
+        label={localize('com_users_change_password')}
+        disabled={mutation.isPending || !password || !confirmPassword}
+      />
+    </form>
+  );
 }
 
 function UserHeader({ user }: { user: TUser }) {

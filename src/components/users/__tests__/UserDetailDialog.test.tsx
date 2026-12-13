@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { TUser } from 'librechat-data-provider';
 import type * as t from '@/types';
 import { DIALOG_CLOSERS, expectFocusBack, openFrom, renderWithOpener } from '@/test/focus';
+import { setUserPasswordFn } from '@/server';
 import { UserDetailDialog } from '../UserDetailDialog';
 import '@/locales/i18n';
 
@@ -31,6 +32,7 @@ vi.mock('@/server', () => {
     allGroupsQueryOptions: empty('allGroups'),
     availableScopesOptions: empty('availableScopes'),
     addGroupMemberFn: vi.fn(),
+    setUserPasswordFn: vi.fn(),
     addRoleMemberFn: vi.fn(),
     createScopeFn: vi.fn(),
     deleteScopeFn: vi.fn(),
@@ -87,5 +89,49 @@ describe('UserDetailDialog removal', () => {
     act(() => server.release());
     await waitFor(() => expect(remove).not.toBeInTheDocument());
     expect(within(details).getByRole('button', { name: 'Add profiles' })).toHaveFocus();
+  });
+});
+
+describe('UserDetailDialog password', () => {
+  it('changes the password of a local account', async () => {
+    vi.mocked(setUserPasswordFn).mockResolvedValue(undefined);
+    const opener = renderWithOpener((open, onClose) => (
+      <UserDetailDialog user={open ? USER : null} onClose={onClose} canSetPassword />
+    ));
+    const details = await openFrom(opener);
+    const [password, confirm] = within(details).getAllByLabelText(/password/i);
+    fireEvent.change(password, { target: { value: 'next-secret' } });
+    fireEvent.change(confirm, { target: { value: 'next-secret' } });
+    fireEvent.click(within(details).getByRole('button', { name: 'Change password' }));
+    await waitFor(() =>
+      expect(setUserPasswordFn).toHaveBeenCalledWith({
+        data: { id: 'u-jane', password: 'next-secret' },
+      }),
+    );
+  });
+
+  it('does not offer a password change for a directory account', async () => {
+    const opener = renderWithOpener((open, onClose) => (
+      <UserDetailDialog
+        user={open ? { ...USER, provider: 'openid' } : null}
+        onClose={onClose}
+        canSetPassword
+      />
+    ));
+    const details = await openFrom(opener);
+    expect(within(details).queryByRole('button', { name: 'Change password' })).toBeNull();
+  });
+
+  it('rejects a password confirmation that does not match', async () => {
+    const opener = renderWithOpener((open, onClose) => (
+      <UserDetailDialog user={open ? USER : null} onClose={onClose} canSetPassword />
+    ));
+    const details = await openFrom(opener);
+    const [password, confirm] = within(details).getAllByLabelText(/password/i);
+    fireEvent.change(password, { target: { value: 'next-secret' } });
+    fireEvent.change(confirm, { target: { value: 'other' } });
+    fireEvent.click(within(details).getByRole('button', { name: 'Change password' }));
+    expect(within(details).getByRole('alert')).toHaveTextContent('Passwords do not match');
+    expect(setUserPasswordFn).not.toHaveBeenCalled();
   });
 });
