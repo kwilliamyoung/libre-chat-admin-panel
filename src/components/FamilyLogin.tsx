@@ -114,10 +114,7 @@ export function FamilyLogin({
     return PROFILE_COLORS[(index < 0 ? 0 : index) % PROFILE_COLORS.length];
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-neutral-950 text-white">
-      <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
-        {tempToken ? (
+  const twoFactor = (
           <div className="flex w-full max-w-sm flex-col items-center gap-6">
             <h1 className="text-3xl font-medium">{localize('com_auth_2fa_title')}</h1>
             <p className="text-center text-sm text-neutral-400">{localize('com_auth_2fa_prompt')}</p>
@@ -156,7 +153,9 @@ export function FamilyLogin({
               {localize('com_auth_2fa_back')}
             </button>
           </div>
-        ) : selected == null ? (
+  );
+
+  const roster = (
           <>
             <h1 className="mb-10 text-center text-4xl font-medium tracking-wide sm:text-5xl">
               {localize('com_auth_family_title')}
@@ -187,7 +186,9 @@ export function FamilyLogin({
               ))}
             </ul>
           </>
-        ) : (
+  );
+
+  const passwordForm = selected != null && (
           <form
             className="flex w-full max-w-sm flex-col items-center gap-6"
             onSubmit={(event) => {
@@ -233,8 +234,18 @@ export function FamilyLogin({
               {localize('com_auth_family_back')}
             </button>
           </form>
-        )}
-      </div>
+  );
+
+  let screen = roster;
+  if (tempToken) {
+    screen = twoFactor;
+  } else if (passwordForm) {
+    screen = passwordForm;
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-neutral-950 text-white">
+      <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">{screen}</div>
     </div>
   );
 }
