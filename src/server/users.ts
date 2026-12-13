@@ -1,18 +1,41 @@
 /**
  * Server functions for user management.
  *
- * Calls the LibreChat Admin API (/api/admin/users) for list, search, and delete.
- * Create user is not yet wired.
+ * The Users tab is off until `ADMIN_LOCAL_USERS=true` in the panel's `.env`.
+ * Create calls LibreChat's local registration. Delete and password use the
+ * admin users API. LibreChat ships those two routes disabled, and the page
+ * says so instead of claiming the change happened.
  */
 
 import { z } from 'zod';
 import { queryOptions } from '@tanstack/react-query';
-import { SystemRoles } from 'librechat-data-provider';
 import { createServerFn } from '@tanstack/react-start';
 import type { AdminUserSearchResult } from '@librechat/data-schemas';
 import type { TUser } from 'librechat-data-provider';
 import { apiFetch, extractApiError } from './utils/api';
-import { USER_DELETE_UNAVAILABLE } from '@/constants';
+import { getServerApiUrl } from './utils/url';
+import { LOCAL_USERS_DISABLED, USER_DELETE_UNAVAILABLE, USER_PASSWORD_UNAVAILABLE } from '@/constants';
+
+/** The Users tab and its writes are on only when the panel `.env` says so. */
+export function localUsersEnabled(): boolean {
+  return process.env.ADMIN_LOCAL_USERS === 'true';
+}
+
+function assertLocalUsersEnabled(): void {
+  if (!localUsersEnabled()) {
+    throw new Error(LOCAL_USERS_DISABLED);
+  }
+}
+
+export const localUsersEnabledFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<{ enabled: boolean }> => ({ enabled: localUsersEnabled() }),
+);
+
+export const localUsersQueryOptions = queryOptions({
+  queryKey: ['localUsersEnabled'],
+  queryFn: () => localUsersEnabledFn(),
+  staleTime: Infinity,
+});
 
 // ── Server functions ─────────────────────────────────────────────────
 
@@ -36,13 +59,63 @@ export const usersQueryOptions = queryOptions({
 export const createUserFn = createServerFn({ method: 'POST' })
   .validator(
     z.object({
-      name: z.string().min(1),
-      email: z.string().email(),
-      role: z.nativeEnum(SystemRoles),
+      name: z.string().trim().min(1).max(80),
+      username: z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z0-9._-]{2,80}$/),
+      email: z.string().trim().email(),
+      password: z.string().min(1).max(128),
     }),
   )
-  .handler(async (): Promise<{ user: TUser }> => {
-    throw new Error('Not implemented: createUserFn');
+  .handler(async ({ data }): Promise<{ email: string }> => {
+    assertLocalUsersEnabled();
+    const probe = await apiFetch('/api/admin/users?limit=1');
+    if (!probe.ok) {
+      await extractApiError(probe, 'Failed to create user');
+    }
+    const response = await fetch(`${getServerApiUrl()}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: data.name,
+        username: data.username,
+        email: data.email,
+        password: data.password,
+        confirm_password: data.password,
+      }),
+    });
+    if (!response.ok) {
+      await extractApiError(response, 'Failed to create user');
+    }
+    return { email: data.email };
+  });
+
+/**
+ * Sets a local account's password. LibreChat's admin API does not ship this
+ * route, so a 404 is `USER_PASSWORD_UNAVAILABLE` rather than a success.
+ */
+export const setUserPasswordFn = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      id: z.string().min(1),
+      password: z.string().min(1).max(128),
+    }),
+  )
+  .handler(async ({ data }): Promise<void> => {
+    assertLocalUsersEnabled();
+    const response = await apiFetch(
+      `/api/admin/users/${encodeURIComponent(data.id)}/password`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ password: data.password }),
+      },
+    );
+    if (response.ok) return;
+    if (response.status === 404) {
+      throw new Error(USER_PASSWORD_UNAVAILABLE);
+    }
+    await extractApiError(response, 'Failed to change password');
   });
 
 /** The admin users API's reply when the user to delete no longer exists. */
@@ -58,6 +131,7 @@ const USER_NOT_FOUND_ERROR = 'User not found';
 export const deleteUserFn = createServerFn({ method: 'POST' })
   .validator(z.object({ id: z.string() }))
   .handler(async ({ data }): Promise<void> => {
+    assertLocalUsersEnabled();
     const response = await apiFetch(`/api/admin/users/${encodeURIComponent(data.id)}`, {
       method: 'DELETE',
     });

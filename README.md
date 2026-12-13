@@ -6,7 +6,7 @@ A browser-based management interface for [LibreChat](https://github.com/danny-av
 
 - **Configuration management** — View and edit all LibreChat settings through a dynamic, schema-driven form. New fields added to the schema appear automatically.
 - **Role and group overrides** — Apply configuration overrides scoped to specific roles or groups, with a priority-based cascade that determines the final resolved value for each user.
-- **User and group administration** — Create and manage groups, assign roles, and control access.
+- **User and group administration** — Create and manage groups, assign roles, and control access. Set `ADMIN_LOCAL_USERS=true` to add a Users tab on Access, beside Roles and Groups, for creating and deleting local accounts, assigning those accounts to groups, and setting a new password.
 - **Authentication** — Supports username/password login and SSO through OpenID Connect, Google or SAML, as enabled on the LibreChat instance. SSO returns the admin to the page they signed in from.
 - **Localization** — Full multi-language support for all UI strings.
 - **Accessibility** — Keyboard navigable with ARIA regions, focus management, and screen reader support.
@@ -45,6 +45,7 @@ docker compose down     # stop
 | `VITE_API_BASE_URL`             | **Yes** (Docker)                    | `http://localhost:3080` (local dev only)                                         | LibreChat API server URL; use `http://host.docker.internal:<port>` in Docker                    |
 | `VITE_BASE_PATH`                | No                                  | `/`                                                                              | URL subpath to serve the panel under (e.g., `/adminpanel`). Must match at build time and runtime |
 | `API_SERVER_URL`                | No                                  | Falls back to `VITE_API_BASE_URL`                                                | Server-side LibreChat API URL when the container reaches LibreChat differently than the browser |
+| `ADMIN_LOCAL_USERS`             | No                                  | `false`                                                                          | Set `true` to show Access › Users: create and delete local accounts, assign groups, and set a password |
 | `ADMIN_SSO_ONLY`                | No                                  | `false`                                                                          | Hide email/password form; with exactly one SSO provider, go straight to it                      |
 | `ADMIN_SSO_ENABLED`             | No                                  | `true`                                                                           | Set `false` to hide the SSO buttons (and auto-redirect) while keeping email/password login      |
 | `ADMIN_SESSION_IDLE_TIMEOUT_MS` | No                                  | `1800000` (30 min)                                                               | Session idle timeout in ms                                                                      |

@@ -32,7 +32,11 @@ const ROLE_FILTER_LABELS: Record<t.RoleFilter, string> = {
   user: 'com_nav_users',
 };
 
-export function UsersPage() {
+function isLocalAccount(user: TUser): boolean {
+  return user.provider === 'local';
+}
+
+export function UsersPage({ embedded = false }: { embedded?: boolean }) {
   const localize = useLocalize();
   const queryClient = useQueryClient();
   const refreshScopes = useRefreshScopes();
@@ -114,7 +118,11 @@ export function UsersPage() {
     <div
       role="region"
       aria-label={localize('com_nav_users')}
-      className="flex flex-1 flex-col gap-6 overflow-auto p-6"
+      className={
+        embedded
+          ? 'flex min-h-0 flex-1 flex-col gap-4 overflow-auto'
+          : 'flex flex-1 flex-col gap-6 overflow-auto p-6'
+      }
     >
       <section aria-label={localize('com_users_list')}>
         <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -192,7 +200,7 @@ export function UsersPage() {
                   isLast={i === filtered.length - 1}
                   onViewDetails={() => setDetailUser(user)}
                   onDelete={() => setDeleteTarget(user)}
-                  canManage={canManage}
+                  canManage={canManage && isLocalAccount(user)}
                 />
               ))}
               {filtered.length === 0 && (
@@ -220,6 +228,7 @@ export function UsersPage() {
         canManageRoles={canManageRoles}
         canManageGroups={canManageGroups}
         canAssignConfigs={canAssignConfigs}
+        canSetPassword={canManage && detailUser != null && isLocalAccount(detailUser)}
       />
 
       <ConfirmDialog

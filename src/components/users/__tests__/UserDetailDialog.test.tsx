@@ -31,6 +31,7 @@ vi.mock('@/server', () => {
     allGroupsQueryOptions: empty('allGroups'),
     availableScopesOptions: empty('availableScopes'),
     addGroupMemberFn: vi.fn(),
+    setUserPasswordFn: vi.fn(),
     addRoleMemberFn: vi.fn(),
     createScopeFn: vi.fn(),
     deleteScopeFn: vi.fn(),
