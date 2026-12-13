@@ -5,7 +5,8 @@ import ThemeSelector from '@/components/ThemeSelector';
 import { SessionError } from '@/components/SessionError';
 import { toSafeRedirect, withBasePath } from '@/utils';
 import { AuthCard } from '@/components/AuthCard';
-import { ssoProvidersFn } from '@/server';
+import { familyProfilesFn, ssoProvidersFn } from '@/server';
+import { FamilyLogin } from '@/components/FamilyLogin';
 
 export const Route = createFileRoute('/login')({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -15,8 +16,13 @@ export const Route = createFileRoute('/login')({
       : {}),
   }),
   loaderDeps: ({ search }) => ({ session: search.session }),
-  loader: ({ deps }) =>
-    deps.session === 'unavailable' ? { providers: [], ssoOnly: false } : ssoProvidersFn(),
+  loader: async ({ deps }) => {
+    if (deps.session === 'unavailable') {
+      return { providers: [], ssoOnly: false, familyProfileLogin: false, familyProfiles: [] };
+    }
+    const [sso, family] = await Promise.all([ssoProvidersFn(), familyProfilesFn()]);
+    return { ...sso, ...family };
+  },
   component: LoginPage,
 });
 
@@ -26,7 +32,7 @@ function LoginPage() {
   useDocumentTitle(
     localize(session === 'unavailable' ? 'com_auth_session_unavailable_title' : 'com_auth_sign_in'),
   );
-  const { providers, ssoOnly } = Route.useLoaderData();
+  const { providers, ssoOnly, familyProfileLogin, familyProfiles } = Route.useLoaderData();
 
   if (session === 'unavailable') {
     return (
@@ -52,12 +58,16 @@ function LoginPage() {
           {localize('com_auth_session_ended')}
         </p>
       )}
-      <AuthCard
-        redirectTo={redirect}
-        providers={providers}
-        ssoOnly={ssoOnly}
-        autoRedirect={session !== 'ended'}
-      />
+      {familyProfileLogin ? (
+        <FamilyLogin profiles={familyProfiles} redirectTo={redirect} />
+      ) : (
+        <AuthCard
+          redirectTo={redirect}
+          providers={providers}
+          ssoOnly={ssoOnly}
+          autoRedirect={session !== 'ended'}
+        />
+      )}
       <div className="sm:absolute sm:bottom-0 sm:left-0 sm:m-4">
         <ThemeSelector returnThemeOnly />
       </div>

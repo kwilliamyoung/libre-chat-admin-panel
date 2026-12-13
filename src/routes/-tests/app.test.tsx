@@ -30,6 +30,7 @@ vi.mock('@/server', () => ({
   getEffectiveCapabilitiesFn: server.getEffectiveCapabilitiesFn,
   adminLogoutFn: vi.fn(),
   ssoProvidersFn: vi.fn(async () => ({ providers: [], ssoOnly: false })),
+  familyProfilesFn: vi.fn(async () => ({ familyProfileLogin: false, familyProfiles: [] })),
   configContractOptions: { queryKey: ['configContract'], queryFn: server.never, retry: false },
   configSchemaTreeOptions: { queryKey: ['configSchemaTree'], queryFn: server.never },
   baseConfigOptions: { queryKey: ['baseConfig'], queryFn: server.never },

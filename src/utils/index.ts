@@ -12,6 +12,7 @@ export * from './domains';
 export * from './env';
 export * from './errors';
 export * from './fallback';
+export * from './family';
 export * from './focus';
 export * from './format';
 export * from './interfacePermissions';
