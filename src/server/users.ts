@@ -2,9 +2,9 @@
  * Server functions for user management.
  *
  * The Users tab is off until `ADMIN_LOCAL_USERS=true` in the panel's `.env`.
- * Create calls LibreChat's local registration. Delete and password use the
- * admin users API. LibreChat ships those two routes disabled, and the page
- * says so instead of claiming the change happened.
+ * Create calls LibreChat's local registration. Delete calls
+ * `DELETE /api/admin/users/:id`. Password still uses an admin route LibreChat
+ * ships disabled, and the page says so instead of claiming the change happened.
  */
 
 import { z } from 'zod';
